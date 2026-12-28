@@ -1,0 +1,222 @@
+#studio {
+  display: grid;
+  grid-template-columns: 57fr 43fr;
+  min-height: 100%;
+}
+.bench {
+  position: sticky;
+  top: 0;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse 64% 50% at 48% 53%,
+    #405463 0%,
+    #172b3b 43%,
+    #080e14 80%,
+    #06090c 100%
+  );
+  height: calc(100svh - var(--head) - env(safe-area-inset-top));
+  isolation: isolate;
+}
+.bench:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(122deg, transparent 13%, #4d99dc12 35%, transparent 55%);
+}
+#spinZone {
+  cursor: grab;
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+#mannequin {
+  position: absolute;
+  inset: 0 0 6%;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, black 5%, black 95%, transparent);
+}
+#pack {
+  position: absolute;
+  height: min(76%, 48vw);
+  aspect-ratio: 3/4;
+  background: url(../../assets/images/ascent.webp) left center/200% auto no-repeat;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.floor {
+  position: absolute;
+  left: 18%;
+  width: 64%;
+  bottom: 8%;
+  height: 9%;
+  background: radial-gradient(ellipse, #0009, transparent 60%);
+  filter: blur(6px);
+}
+#tools {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  right: 24px;
+  top: 24px;
+  gap: 8px;
+}
+#tools button,
+#save {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #0205084f;
+  backdrop-filter: blur(18px);
+}
+#tools button:hover,
+#tools button[aria-pressed='true'],
+#save:hover {
+  border-color: var(--ice);
+  color: var(--ice);
+}
+.spinFoot {
+  position: absolute;
+  left: var(--side);
+  right: var(--side);
+  bottom: 4.3%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.94rem;
+}
+.spinFoot > div:first-child {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: #d4dfe6;
+}
+.spinFoot .angles {
+  font-size: inherit;
+}
+.shopText {
+  padding: clamp(40px, 8.2svh, 130px) clamp(25px, 5.5vw, 140px) clamp(25px, 5svh, 54px);
+  align-self: center;
+}
+.shopText h2 {
+  margin: 20px 0 11px;
+}
+.shopText p,
+.drawerFoot p {
+  color: #b4c2cd;
+  line-height: 1.6;
+  max-width: 47ch;
+}
+.color {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 27px 0 35px;
+}
+.color i {
+  width: 24px;
+  height: 24px;
+  background: #15191c;
+  border-radius: 50%;
+  outline: 1px solid white;
+  outline-offset: 3px;
+  margin-left: 4px;
+}
+.sizeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sizeHead h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+#fitBtn,
+.under {
+  font-size: 0.91rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 550;
+}
+#fit {
+  margin-top: 14px;
+}
+#sizes {
+  display: flex;
+  gap: 9px;
+  margin: 14px 0 21px;
+}
+#sizes button {
+  border: 1px solid #ffffff45;
+  min-width: 0;
+  flex: 1;
+  height: 49px;
+  font-size: 0.97rem;
+}
+#sizes button[aria-pressed='true'] {
+  background: white;
+  color: black;
+}
+#sizes button:hover {
+  border-color: #fff;
+}
+#action {
+  display: flex;
+  gap: 12px;
+}
+#save {
+  width: 56px;
+  height: 56px;
+  border-radius: 0;
+  flex: none;
+}
+#save[aria-pressed='true'] svg {
+  fill: var(--ice);
+  color: var(--ice);
+}
+#toBag {
+  justify-content: center;
+}
+#err {
+  color: #ffbca9;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  font-size: 0.94rem;
+}
+details {
+  border-top: 1px solid var(--line);
+}
+details:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 58px;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  transition: transform 0.38s var(--ease);
+}
+details[open] svg {
+  transform: rotate(45deg);
+}
+details p {
+  padding-bottom: 20px;
+}
+.modelLink {
+  margin-top: 16px;
+}

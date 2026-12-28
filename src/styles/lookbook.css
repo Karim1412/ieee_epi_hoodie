@@ -1,0 +1,75 @@
+#lookbook {
+  padding-left: var(--side);
+  padding-right: var(--side);
+}
+.bookHead,
+.bookEnd {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin: clamp(32px, 5svh, 65px) 0;
+  gap: 22px;
+}
+.bookHead h2 {
+  margin-top: 10px;
+}
+.bookHead .primary,
+.lightFoot .primary {
+  width: auto;
+  min-height: 48px;
+  font-size: 0.97rem;
+}
+.filters {
+  gap: 2em;
+}
+#plates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.1vw 1.3vw;
+}
+.plate {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 13px;
+  animation: rise 0.52s var(--ease) both;
+}
+.platePic,
+.miniPic {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1/1;
+  background: radial-gradient(ellipse at 50% 80%, #283843, #0a1119);
+}
+.platePic img,
+.miniPic img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: scale 0.9s var(--ease);
+}
+.plate:hover img {
+  scale: 1.055;
+}
+.plateLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  letter-spacing: -0.02em;
+  font-size: 1.05rem;
+}
+.plate:hover .plateLabel {
+  color: var(--ice);
+}
+.bookEnd {
+  padding-top: 30px;
+  border-top: 1px solid var(--line);
+  align-items: center;
+}
+.bookEnd em {
+  font: italic 2.1rem var(--serif);
+}
