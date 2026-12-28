@@ -73,13 +73,25 @@ dialog button:not(.primary):hover {
 }
 .miniPic {
   width: 100%;
-  aspect-ratio: 0.85;
+  aspect-ratio: 0.84;
+  background: radial-gradient(ellipse at center, #324453, #101921 80%);
+  overflow: hidden;
 }
-.miniPic img {
-  object-fit: cover;
-  width: 164%;
-  left: 10%;
-  object-position: left center;
+.miniPic canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.bagRow p::before {
+  content: '';
+  display: inline-block;
+  vertical-align: 0.04em;
+  width: 0.68em;
+  height: 0.68em;
+  border-radius: 50%;
+  background: var(--swatch);
+  border: 1px solid #ffffff4d;
+  margin-right: 0.5em;
 }
 .bagRow h3 {
   margin: 5px 0;
@@ -99,7 +111,7 @@ dialog button:not(.primary):hover {
 .qty svg {
   width: 16px;
 }
-.qty input {
+.qty output {
   width: 28px;
   text-align: center;
   cursor: default;
@@ -112,6 +124,130 @@ dialog button:not(.primary):hover {
 }
 #savedItems .under {
   margin-top: 8px;
+}
+
+.drawerFoot {
+  gap: 12px;
+}
+#validateBag:enabled {
+  background: var(--ice);
+}
+#validateBag:enabled:hover {
+  background: white;
+}
+#validateBag:disabled {
+  background: #8b9ba8;
+}
+#bagActions,
+.bagLinks {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+#downloadBag {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-weight: 650;
+  gap: 0.55em;
+}
+#downloadBag:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 3px;
+}
+#bagActions :is(button, a) {
+  flex: 1;
+  border: 1px solid var(--line);
+  min-height: 48px;
+  font-size: 0.9rem;
+  padding: 7px 6px;
+}
+#bagActions :is(button, a):hover {
+  color: var(--ice);
+  border-color: var(--ice);
+}
+.bagLinks {
+  gap: 26px;
+  flex-wrap: wrap;
+}
+#validation {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 19px 0;
+  border-block: 1px solid #8fdaff4a;
+}
+#validation p {
+  font-size: 0.92rem;
+  color: #bccee1;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+#confirmation {
+  font-size: 1.24rem;
+  letter-spacing: -0.04em;
+  outline: none;
+}
+.validationIcon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--ice);
+  color: #08131c;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.validationIcon svg {
+  stroke-dasharray: 28;
+  animation: tick 0.52s var(--ease) both;
+}
+@keyframes tick {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.confirmed .bagRow {
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  padding-block: 12px;
+}
+.confirmed #bagItems {
+  margin-top: -16px;
+}
+.confirmed .bagRow strong {
+  font: 600 1.1rem var(--face);
+}
+@media (max-width: 430px) {
+  .drawerBody {
+    padding: calc(22px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));
+    gap: 18px;
+  }
+  .bagRow {
+    gap: 10px;
+    grid-template-columns: 25% 1fr auto;
+  }
+  .bagRow h3 {
+    font-size: 1rem;
+  }
+  .bagRow p {
+    font-size: 0.87rem;
+  }
+  #bagActions {
+    gap: 8px;
+  }
+  #bagActions :is(button, a) {
+    font-size: 0.82rem;
+  }
+  .bagLinks {
+    gap: 14px;
+  }
 }
 #lightbox {
   height: 100%;

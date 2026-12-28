@@ -4,7 +4,8 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage, Path2D } from '@napi-rs/canvas';
 import * as T from '../vendor/three/three.module.min.js';
-import { images } from '../src/config.js';
+import { createDyeStudio } from '../src/graphics/dye.js';
+import { images, colours, product } from '../src/config.js';
 import { makeJacket } from '../src/graphics/garment.js';
 import { bakeFabric } from '../src/graphics/textures.js';
 const root = new URL('../', import.meta.url);
@@ -28,6 +29,10 @@ const output = {
   animations: [],
   buffers: [],
 };
+const variantType = 'KHR_materials_variants';
+output.extensionsUsed = [variantType];
+output.extensions = { [variantType]: { variants: colours.map(({ name }) => ({ name })) } };
+const fabric = createDyeStudio(atlas, () => createCanvas(1, 1));
 const parts = [];
 let offset = 0;
 function addView(bytes, target) {
@@ -119,6 +124,24 @@ function exportPart(mesh, name, cloth) {
     indices: data(indices, 1, { index: true, target: 34963 }),
     material,
   };
+  if (cloth) {
+    // The default material also works in readers that ignore optional glTF extensions.
+    const mappings = colours.map(({ id, name }, index) => {
+      if (id === product.defaultColour) return { material, variants: [index] };
+      const bytes = fabric(id).tex.toBuffer('image/jpeg', 95);
+      const image =
+        output.images.push({ name, mimeType: 'image/jpeg', bufferView: addView(bytes) }) - 1;
+      const uvIndex = output.textures.push({ source: image }) - 1;
+      const next =
+        output.materials.push({
+          name: 'Hoodie / ' + name,
+          doubleSided: true,
+          pbrMetallicRoughness: { ...pbr, baseColorTexture: { index: uvIndex } },
+        }) - 1;
+      return { material: next, variants: [index] };
+    });
+    primitive.extensions = { [variantType]: { mappings } };
+  }
   const id = output.meshes.push({ name, primitives: [primitive] }) - 1;
   output.nodes[0].children.push(output.nodes.push({ name, mesh: id }) - 1);
 }
@@ -158,5 +181,5 @@ const result = Buffer.concat([
 mkdirSync(new URL('models/', root), { recursive: true });
 writeFileSync(new URL('models/ascent-hoodie.glb', root), result);
 console.log(
-  'Exported models/ascent-hoodie.glb with four mesh parts, an embedded texture and a 12-second turntable.',
+  'Exported models/ascent-hoodie.glb with four mesh parts, material variants and a 12-second turntable.',
 );

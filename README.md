@@ -2,7 +2,9 @@
 
 **Drop 01 / The Art of Innovation**
 
-An interactive lookbook for the black Ascent zip-up. Follow the eagle into the runway, switch between the two models and rotate the garment to explore the mountain panels, circuitry and chest mark.
+Move the pointer across **ASCENT** and click either eye to fly into the collection. The studio lets you rotate the zip-up, try four colours, and validate a selection entirely on your device.
+
+**Version 3.0** includes the source website, local assets, an editable 3D model with four material variants, and automated checks.
 
 <p align="center">
   <img src="assets/images/ascent.webp" alt="Ascent hoodie with the eagle print at left and the full zip at right" width="720" />
@@ -32,11 +34,15 @@ The relative links work under a project URL such as `https://YOUR-ACCOUNT.github
 
 See [GitHub Pages publishing sources](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) and [usage limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits). This is a student branch showcase. Choose a host that permits commercial activity if you use the campaign primarily to facilitate purchases.
 
+### Updating an existing repository
+
+Replace the project files together in one commit. In particular, update `index.html`, `src/` and `models/` at the same time and keep `assets/` and `vendor/` in place. The root page uses relative URLs. If your previous page was a standalone file, add every folder from this package beside it. The existing browser bag records from the previous multi-file version are read as Black.
+
 ## Where to edit
 
 | Task | Source |
 | --- | --- |
-| Change the product name, size choices, lighting or photo crops | [src/config.js](src/config.js) |
+| Change the product name, colour swatches, size choices, lighting or photo crops | [src/config.js](src/config.js) |
 | Edit campaign text and page structure | [index.html](index.html) |
 | Adjust styling or responsive layouts | [src/styles](src/styles) |
 | Change camera movement, scene timing or snow | [src/animation](src/animation) |
@@ -49,16 +55,19 @@ See [GitHub Pages publishing sources](https://docs.github.com/en/pages/getting-s
 
 | View | Controls |
 | --- | --- |
-| Opening | Scroll, swipe up or use the down arrow. Select Jade, Glacier or Crimson. Press F to hide or restore the controls. |
+| Opening | Move the pointer to direct the eagle’s gaze. Click either eye, scroll, swipe up or use the down arrow. Select Jade, Glacier or Crimson. Press F to hide or restore the controls. |
 | Film | Pause, scrub the timeline or skip to the mountain scene. |
 | Mountain | Drag the scene, switch models with Front and Back, or enter the 3D view. |
-| Studio | Drag to rotate, pinch or double-click to zoom, or turn on automatic rotation. Focus the hoodie for arrow keys, plus, minus and Home. |
+| Studio | Pick a swatch or a viewing angle. Drag to rotate, pinch or double-click to zoom, or turn on automatic rotation. Focus the hoodie for arrow keys, plus, minus and Home. |
+| Bag | Choose a size, add the hoodie and adjust quantities per colour. Use **Validate bag** to review, then copy or download the summary. Use **Edit bag** to revise it. |
 | Lookbook | Filter images, choose a photo, tap to zoom and drag to inspect details. |
 
 The site respects reduced-motion preferences. Selecting **Replay** explicitly plays the film. Browsers without WebGL 2 can use the included software renderer.
 
 ## Before launch
 
-Confirm the sample sizes with the branch. The bag stores selections in the visitor's browser when storage is available. **Copy selection** prepares text for the visitor to share. No order, payment or visitor data is sent to a backend.
+The original photographs show **Black**. **Midnight Navy, Glacier Blue and Alpine Green** are digital previews. Check colour and size availability with IEEE EPI SB before announcing a production run.
+
+The bag checks product choices and quantities locally. The confirmation stays in the browser when local storage is available. If the browser blocks storage, it lasts for the current page. Editing the quantities or adding another hoodie clears the confirmation. The downloadable text summary contains the chosen colours, sizes and quantities. Visitors decide whether to share it. There is no database, ordering service, payment or submission to the branch.
 
 The repository contains the optimized images used by the site, a separate textured GLB and the complete application source. The original working artwork and uncompressed production files are kept out of the web project. See [development and credits](docs/development.md) for builds, tests and licenses.

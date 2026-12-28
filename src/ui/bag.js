@@ -1,6 +1,17 @@
-import { $, $$, icon } from './dom.js';
-import { product, images } from '../config.js';
-import { readBag, adjust, total, summary } from '../state/bag.js';
+import { $, $$, icon, reducedMotion } from './dom.js';
+import { product, colours, colourById } from '../config.js';
+import {
+  readBag,
+  adjust,
+  lines,
+  total,
+  summary,
+  lineKey,
+  canValidate,
+  validateBag,
+} from '../state/bag.js';
+import { getFabric } from '../graphics/textures.js';
+import { paintSwatch } from '../graphics/dye.js';
 
 function localState() {
   try {
@@ -10,16 +21,20 @@ function localState() {
   }
 }
 
-function makeRow() {
+function makeRow(colour, size) {
   const row = document.createElement('div');
   row.className = 'bagRow';
-  row.innerHTML = '<span class="miniPic"><img alt=""></span><div><h3></h3><p></p></div>';
-  $('img', row).src = images.ascent;
+  row.style.setProperty('--swatch', colour.swatch);
+  row.innerHTML =
+    '<span class="miniPic"><canvas aria-hidden="true"></canvas></span><div><h3></h3><p></p></div>';
+  const preview = $('canvas', row);
+  getFabric().then((source) => {
+    if (source && preview.isConnected) paintSwatch(preview, source, colour);
+  });
   $('h3', row).textContent = product.name;
-  $('p', row).textContent = product.colour;
+  $('p', row).textContent = colour.name + (size ? ' / ' + size : '');
   return row;
 }
-
 function button(name, symbol, action) {
   const control = document.createElement('button');
   control.setAttribute('aria-label', name);
@@ -28,25 +43,49 @@ function button(name, symbol, action) {
   return control;
 }
 
-export function initBag(go) {
+export function initBag(go, studio) {
   const bag = $('#bagDrawer');
-  const state = localState();
-  const { items } = state;
-  let selected = null;
-  let noticeTimer;
+  let state = localState();
+  let size = null,
+    noticeTimer,
+    stored = false;
+
+  function sync() {
+    const count = total(state.items);
+    $('#bagNum').textContent = '(' + count + ')';
+    $('#bagNav').setAttribute(
+      'aria-label',
+      'Open bag, ' + count + (count === 1 ? ' item' : ' items'),
+    );
+    const saved = state.saved.includes(state.colour);
+    $('#save').setAttribute('aria-pressed', saved);
+    const selected = colourById(state.colour);
+    $('#save').setAttribute(
+      'aria-label',
+      (saved ? 'Unsave ' : 'Save ') + selected.name + ' hoodie',
+    );
+    $('[data-product-colour]').textContent = selected.name;
+    for (const chip of $$('#palette button'))
+      chip.setAttribute('aria-pressed', chip.dataset.id === state.colour);
+    studio.setColour(state.colour);
+  }
 
   function persist() {
-    const count = total(items);
-    $('#bagNum').textContent = '(' + count + ')';
-    $('#bagNav').setAttribute('aria-label', `Open bag, ${count} ${count === 1 ? 'item' : 'items'}`);
-    $('#save').setAttribute('aria-pressed', state.saved);
-    $('#save').setAttribute('aria-label', state.saved ? 'Remove saved hoodie' : 'Save hoodie');
+    sync();
     try {
       localStorage.setItem(product.storageKey, JSON.stringify(state));
+      stored = true;
     } catch {
-      // Private browsing can disable storage. The current page still retains its state.
+      stored = false;
     }
   }
+  window.addEventListener('storage', (event) => {
+    if (event.key !== product.storageKey && event.key !== null) return;
+    state = readBag(event.newValue);
+    stored = !!event.newValue;
+    sync();
+    if (bag.open) render();
+  });
 
   function notify(message) {
     clearTimeout(noticeTimer);
@@ -54,119 +93,164 @@ export function initBag(go) {
     $('#notice').classList.add('show');
     noticeTimer = setTimeout(() => $('#notice').classList.remove('show'), 1600);
   }
-
-  function renderItem(size) {
-    const row = makeRow();
-    const data = $('h3', row).parentElement;
-    $('p', row).textContent += ' / ' + size;
-    const controls = document.createElement('div');
-    controls.className = 'qty';
-
-    const change = (delta) => {
-      adjust(items, size, delta);
-      persist();
-      render();
-      const focus = $$('#bagItems button').find(
-        (b) => b.dataset.size === size && b.dataset.delta === String(delta),
-      );
-      if (focus && !focus.disabled) focus.focus();
-      else $('#continueShopping').focus({ preventScroll: true });
+  function choose(colour) {
+    state.colour = colour;
+    $('#err').textContent = '';
+    persist();
+  }
+  for (const { id, name, swatch } of colours) {
+    const chip = document.createElement('button');
+    chip.setAttribute('aria-label', name);
+    chip.title = name;
+    chip.dataset.id = id;
+    chip.style.setProperty('--swatch', swatch);
+    chip.onclick = () => {
+      choose(id);
+      const page = $('#product');
+      // Keep the result and the chosen swatch in the same phone viewport.
+      if (matchMedia('(max-width:800px) and (orientation:portrait)').matches && page.scrollTop > 60)
+        page.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' });
     };
-
-    const less = button('Decrease ' + size + ' quantity', 'minus', () => change(-1));
-    const more = button('Increase ' + size + ' quantity', 'add', () => change(1));
-    less.dataset.size = more.dataset.size = size;
-    less.dataset.delta = '-1';
-    more.dataset.delta = '1';
-    more.disabled = items[size] >= product.maxPerSize;
-    const amount = document.createElement('input');
-    amount.readOnly = true;
-    amount.value = items[size];
-    amount.setAttribute('aria-label', 'Quantity of ' + size);
-    controls.append(less, amount, more);
-    data.append(controls);
-    row.append(button('Remove ' + size, 'close', () => change(-items[size])));
-    $('#bagItems').append(row);
+    $('#palette').append(chip);
   }
-
-  function renderSaved() {
-    const region = $('#savedItems');
-    region.replaceChildren();
-    if (!state.saved) return;
-    const heading = document.createElement('h3');
-    heading.textContent = 'Saved';
-    const row = makeRow();
-    const sizes = document.createElement('button');
-    sizes.className = 'under';
-    sizes.textContent = 'Select size';
-    sizes.onclick = () => {
-      go('product');
-      $('#sizes').scrollIntoView({ block: 'center' });
-      $('#sizes button').focus({ preventScroll: true });
-    };
-    $('h3', row).parentElement.append(sizes);
-    const remove = button('Remove saved hoodie', 'close', () => {
-      state.saved = false;
-      persist();
-      render();
-      $('#continueShopping').focus();
-    });
-    remove.className = 'remove';
-    row.append(remove);
-    region.append(heading, row);
-  }
-
-  function render() {
-    const count = total(items);
-    $('#bagTitle').textContent = count ? `Your bag (${count})` : 'Your bag';
-    $('#bagItems').innerHTML = count ? '' : '<p class="empty">Your bag is empty.</p>';
-    $('#bagNotice').textContent =
-      `Copy your selection and share it with ${product.branch} to confirm sizes and availability. No order has been placed.`;
-    $('#bagNotice').hidden = !count;
-    $('#copyBag').hidden = !count;
-    $('#copyText').hidden = true;
-    $('#copyBag').innerHTML = 'Copy selection' + icon('copy');
-    $('#continueShopping').textContent = count ? 'Continue exploring' : 'Explore the hoodie';
-    for (const size of product.sizes) if (items[size]) renderItem(size);
-    renderSaved();
-  }
-
-  function openBag() {
-    render();
-    bag.showModal();
-  }
-
-  for (const size of product.sizes) {
+  for (const option of product.sizes) {
     const select = document.createElement('button');
-    select.textContent = size;
+    select.textContent = option;
     select.setAttribute('aria-pressed', 'false');
     select.onclick = () => {
-      selected = size;
+      size = option;
       $('#err').textContent = '';
       for (const el of $$('#sizes button')) el.setAttribute('aria-pressed', el === select);
     };
     $('#sizes').append(select);
   }
 
+  function renderItem({ key, colour, size, quantity }) {
+    const row = makeRow(colour, size);
+    const label = colour.name + ' ' + size;
+    $('#bagItems').append(row);
+    if (state.confirmed) {
+      const qty = document.createElement('strong');
+      qty.textContent = '× ' + quantity;
+      row.append(qty);
+      return;
+    }
+    const controls = document.createElement('div');
+    controls.className = 'qty';
+    const change = (delta) => {
+      adjust(state, key, delta);
+      persist();
+      render();
+      const replacement = $$('#bagItems button').find(
+        (b) => b.dataset.line === key && b.dataset.delta === String(delta) && !b.disabled,
+      );
+      (
+        replacement || ($('#validateBag').disabled ? $('#continueShopping') : $('#validateBag'))
+      ).focus({ preventScroll: true });
+    };
+    const less = button('Decrease ' + label + ' quantity', 'minus', () => change(-1));
+    const more = button('Increase ' + label + ' quantity', 'add', () => change(1));
+    less.dataset.line = more.dataset.line = key;
+    less.dataset.delta = '-1';
+    more.dataset.delta = '1';
+    more.disabled = quantity >= product.maxPerSize;
+    const amount = document.createElement('output');
+    amount.textContent = quantity;
+    amount.setAttribute('aria-label', 'Quantity of ' + label);
+    controls.append(less, amount, more);
+    $('h3', row).parentElement.append(controls);
+    row.append(button('Remove ' + label, 'close', () => change(-quantity)));
+  }
+
+  function renderSaved() {
+    const section = $('#savedItems');
+    section.replaceChildren();
+    section.hidden = !!state.confirmed || !state.saved.length;
+    if (section.hidden) return;
+    const heading = document.createElement('h3');
+    heading.textContent = 'Saved';
+    section.append(heading);
+    for (const id of state.saved) {
+      const colour = colourById(id);
+      const row = makeRow(colour);
+      const sizes = document.createElement('button');
+      sizes.className = 'under';
+      sizes.textContent = 'Select size';
+      sizes.setAttribute('aria-label', 'Select size for ' + colour.name);
+      sizes.onclick = () => {
+        choose(id);
+        go('product');
+        $('#sizes').scrollIntoView({ block: 'center' });
+        $('#sizes button').focus({ preventScroll: true });
+      };
+      $('h3', row).parentElement.append(sizes);
+      row.append(
+        button('Remove saved ' + colour.name + ' hoodie', 'close', () => {
+          state.saved = state.saved.filter((value) => value !== id);
+          persist();
+          render();
+          $('#continueShopping').focus();
+        }),
+      );
+      section.append(row);
+    }
+  }
+
+  function render() {
+    const count = total(state.items);
+    const done = !!state.confirmed;
+    bag.classList.toggle('confirmed', done);
+    $('#bagTitle').textContent = count ? 'Your bag (' + count + ')' : 'Your bag';
+    $('#bagItems').innerHTML = count ? '' : '<p class="empty">Your bag is empty.</p>';
+    $('#validation').hidden = !done;
+    $('#confirmationNote').textContent =
+      (stored ? 'Saved in this browser.' : 'Kept in this tab only.') + ' No order has been sent.';
+    $('#validateBag').hidden = done;
+    $('#validateBag').disabled = !canValidate(state.items);
+    $('#editBag').hidden = !done;
+    $('#bagNotice').hidden = !count;
+    $('#bagNotice').textContent = done
+      ? 'Share this summary with ' + product.branch + ' to check colour and size availability.'
+      : 'Validate your colours, sizes and quantities on this device. This won’t place an order.';
+    $('#copyText').hidden = true;
+    $('#bagActions').hidden = !count;
+    const download = $('#downloadBag');
+    download.hidden = !done;
+    if (done) {
+      const text = '\ufeff' + summary(state.items) + '\n';
+      download.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(text);
+    } else download.removeAttribute('href');
+    $('#copyBag').innerHTML = 'Copy selection' + icon('copy');
+    $('#continueShopping').textContent = count ? 'Continue exploring' : 'Explore the hoodie';
+    for (const item of lines(state.items)) renderItem(item);
+    renderSaved();
+  }
+  function openBag() {
+    render();
+    bag.showModal();
+    bag.scrollTop = 0;
+  }
+
   $('#toBag').onclick = () => {
-    if (!selected) {
+    if (!size) {
       $('#err').textContent = 'Choose a size to add the hoodie.';
       $('#sizes button').focus();
       return;
     }
-    if (items[selected] >= product.maxPerSize) {
-      $('#err').textContent = 'This size is already at the maximum quantity.';
+    if (!adjust(state, lineKey(state.colour, size), 1)) {
+      $('#err').textContent = 'This colour and size are already at the maximum quantity.';
       return;
     }
     $('#err').textContent = '';
-    adjust(items, selected, 1);
     persist();
     openBag();
   };
   $('#save').onclick = () => {
-    state.saved = !state.saved;
+    const id = state.colour;
+    const saved = state.saved.includes(id);
+    state.saved = saved ? state.saved.filter((value) => value !== id) : [...state.saved, id];
     persist();
-    notify(state.saved ? 'Saved to your bag' : 'Removed from saved');
+    notify(colourById(id).name + (saved ? ' removed from saved' : ' saved to your bag'));
   };
   $('#fitBtn').onclick = () => {
     $('#fit').hidden = !$('#fit').hidden;
@@ -176,9 +260,24 @@ export function initBag(go) {
   bag.addEventListener('click', (event) => {
     if (event.target === bag) bag.close();
   });
-  $('#continueShopping').onclick = () => (total(items) ? bag.close() : go('product'));
+  $('#continueShopping').onclick = () => (total(state.items) ? bag.close() : go('product'));
+
+  $('#validateBag').onclick = () => {
+    if (!validateBag(state)) return;
+    persist();
+    render();
+    bag.scrollTop = 0;
+    $('#confirmation').focus({ preventScroll: true });
+  };
+  $('#editBag').onclick = () => {
+    state.confirmed = null;
+    persist();
+    render();
+    bag.scrollTop = 0;
+    $('#bagItems button')?.focus({ preventScroll: true });
+  };
   $('#copyBag').onclick = async () => {
-    const text = summary(items);
+    const text = summary(state.items);
     try {
       await navigator.clipboard.writeText(text);
       $('#copyBag').innerHTML = 'Selection copied' + icon('check');
@@ -191,5 +290,6 @@ export function initBag(go) {
       $('#copyBag').textContent = 'Copy the selected text';
     }
   };
-  persist();
+  stored = !!state.confirmed;
+  sync();
 }

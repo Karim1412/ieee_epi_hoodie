@@ -2,10 +2,12 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { smooth, clamp, mix } from '../animation/easing.js';
 import { body, arm, hood, interpolate, exp } from './pattern.js';
 
-// Cache two levels of detail. The runway reuses the cheaper shape for side garments.
-let fine, coarse;
+// Full studio geometry, nearby rail garments and distant silhouettes share UVs.
+let fine, coarse, distant;
 export function shape(lod = false) {
-  if (lod && coarse) return coarse;
+  const far = lod === 'distant';
+  if (far && distant) return distant;
+  if (lod && !far && coarse) return coarse;
   if (!lod && fine) return fine;
   const positions = [],
     indices = [],
@@ -14,11 +16,13 @@ export function shape(lod = false) {
   function surface(rows, kind, side, cols, n) {
     const isArm = kind === 'arm',
       isHood = kind === 'hood';
-    cols = lod ? Math.max(5, Math.round(cols / 5)) : cols;
+    cols = far ? (isArm ? 3 : 4) : lod ? Math.max(5, Math.round(cols / 5)) : cols;
     n = lod ? Math.max(7, Math.round(n / 5)) : n;
     for (const face of [1, -1]) {
       const first = positions.length / 3;
-      const hset = new Set(rows.map((r) => r[0]));
+      const hset = new Set(
+        rows.filter((_, i) => !far || i % 3 === 0 || i === rows.length - 1).map((r) => r[0]),
+      );
       if (!lod) for (let j = 0; j <= n; j++) hset.add(mix(rows[0][0], rows.at(-1)[0], j / n));
       const stack = [...hset].sort((a, b) => a - b);
       for (let j = 0; j < stack.length; j++) {
@@ -134,7 +138,8 @@ export function shape(lod = false) {
       norm.setXYZ(k, mean.x, mean.y, mean.z);
     } else acc.set(id, i);
   }
-  if (lod) coarse = g;
+  if (far) distant = g;
+  else if (lod) coarse = g;
   else fine = g;
   return g;
 }

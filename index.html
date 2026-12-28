@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#04080e" />
     <meta
       name="description"
-      content="The Art of Innovation. Explore the new black IEEE EPI Student Branch zip-up in a cinematic alpine campaign and interactive 360° studio."
+      content="The Art of Innovation. Explore the new IEEE EPI Student Branch zip-up in a cinematic alpine campaign and interactive 360° studio."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Ascent — IEEE EPI SB" />
@@ -76,6 +76,9 @@
           <rect x="7" y="7" width="14" height="14" rx="2" />
           <path d="M16 4V3H3v13h1" />
         </symbol>
+        <symbol id="download" viewBox="0 0 24 24">
+          <path d="M12 2v13m-5-5 5 5 5-5M4 15v6h16v-6" />
+        </symbol>
         <symbol id="check" viewBox="0 0 24 24"><path d="m3 12 6 6L21 6" /></symbol>
         <symbol id="previousIcon" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></symbol>
         <symbol id="nextIcon" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
@@ -123,7 +126,11 @@
             ></canvas>
           </div>
         </div>
-        <div id="macro"><img id="iris" src="./assets/images/iris.webp" alt="" /></div>
+        <canvas id="approach"></canvas>
+        <div id="macro">
+          <img id="iris" src="./assets/images/iris.webp" alt="" hidden />
+          <canvas id="cornea"></canvas><canvas id="catchlights"></canvas>
+        </div>
         <div id="onBody">
           <div id="model">
             <svg viewBox="0 0 1122 1402" id="portrait" xmlns="http://www.w3.org/2000/svg">
@@ -315,8 +322,14 @@
         <div class="shopText">
           <div class="micro"><i class="mark"></i>IEEE EPI SB &nbsp;/&nbsp; Drop 01</div>
           <h2 data-product-name>Ascent Zip-Up</h2>
-          <p class="meta">Black hoodie with a three-panel back print</p>
-          <div class="color"><i></i><span data-product-colour>Black</span></div>
+          <p class="meta">Full zip with a three-panel mountain print.</p>
+          <div class="color">
+            <div class="sizeHead">
+              <h3 id="paletteTitle">Colour preview</h3>
+              <span data-product-colour aria-live="polite">Black</span>
+            </div>
+            <div id="palette" role="group" aria-labelledby="paletteTitle"></div>
+          </div>
           <div class="sizeHead">
             <h3>Size</h3>
             <button id="fitBtn" aria-expanded="false" aria-controls="fit">Fit notes</button>
@@ -350,11 +363,11 @@
             </summary>
             <p>
               A full zip divides the front pocket. The white IEEE EPI Student Branch mark sits on
-              the left chest, with ribbed cuffs and a ribbed hem framing the black silhouette.
+              the left chest, with ribbed cuffs and a ribbed hem framing the silhouette.
             </p>
           </details>
           <button class="textNav modelLink" data-go="summit">
-            <svg><use href="#expand" /></svg>View on model
+            <svg><use href="#expand" /></svg>View on model · Black
           </button>
         </div>
       </div>
@@ -367,14 +380,35 @@
             <svg><use href="#close" /></svg>
           </button>
         </div>
+        <div id="validation" hidden>
+          <div class="validationIcon">
+            <svg aria-hidden="true"><use href="#check" /></svg>
+          </div>
+          <div>
+            <h3 id="confirmation" tabindex="-1">Selection validated</h3>
+            <p id="confirmationNote"></p>
+          </div>
+        </div>
         <div id="bagItems"></div>
         <div id="savedItems"></div>
         <div class="drawerFoot">
-          <p id="bagNotice"></p>
-          <button class="primary" id="copyBag">
-            Copy selection<svg><use href="#copy" /></svg></button
-          ><textarea id="copyText" aria-label="Bag summary" hidden readonly></textarea>
-          <button class="under" id="continueShopping">Explore the hoodie</button>
+          <p id="bagNotice" role="status"></p>
+          <button class="primary" id="validateBag" disabled>
+            Validate bag<svg><use href="#check" /></svg>
+          </button>
+          <div id="bagActions">
+            <button id="copyBag">
+              Copy selection<svg><use href="#copy" /></svg>
+            </button>
+            <a id="downloadBag" download="IEEE-EPI-Ascent-selection.txt" hidden>
+              Download summary<svg aria-hidden="true"><use href="#download" /></svg>
+            </a>
+          </div>
+          <textarea id="copyText" aria-label="Bag summary" hidden readonly></textarea>
+          <div class="bagLinks">
+            <button class="under" id="editBag" hidden>Edit bag</button>
+            <button class="under" id="continueShopping">Explore the hoodie</button>
+          </div>
         </div>
       </div>
     </dialog>

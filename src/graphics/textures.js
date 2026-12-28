@@ -56,16 +56,20 @@ export async function bakeFabric({
         front = theta < 0,
         side = Math.cos(theta);
       const sx = center + sw * Math.sin(theta) * (0.72 + 0.28 * smooth(192, 292, h));
-      const sc = clamp(cx + radius * side, cx - radius * 0.58, cx + radius * 0.73);
+      // Sample the inner sleeve continuously around the arm instead of
+      // stretching a single dark texel across the inside of each fold.
+      const sc = cx + radius * (side < 0 ? side * 0.63 : Math.min(0.73, side));
       const angle = smooth(0.3, 0.82, side);
       const coatIndex = 4 * (1536 * Math.min(941, h) + Math.round(front ? 1136 + sc : 400 + sc));
       const profileIndex = 4 * (sy * 1024 + Math.round(sx)),
         target = 4 * (row * 512 + col);
-      const q = angle * smooth(185, 240, h);
+      const inner =
+        (1 - smooth(-0.72, -0.05, side)) * smooth(305, 443, h) * (1 - smooth(872, 896, h));
+      const q = Math.max(angle * smooth(185, 240, h), inner * 0.91);
       for (let chan = 0; chan < 3; chan++) {
         const studio = garmentRGB[coatIndex + chan],
           outer = profileRGB[profileIndex + chan];
-        strip.data[target + chan] = mix(studio, outer * 0.84, q);
+        strip.data[target + chan] = mix(studio, outer * (0.84 - 0.12 * inner), q);
       }
       strip.data[target + 3] = 255;
     }

@@ -105,6 +105,7 @@ button[disabled] {
   cursor: default;
 }
 button svg,
+#downloadBag svg,
 div > svg:not(#portrait):not(.library):not(.headline) {
   width: 1.25em;
   height: 1.25em;

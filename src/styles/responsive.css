@@ -432,6 +432,43 @@
     margin: 22px 0;
   }
 }
+/* Keep the finish picker next to the garment on phones. */
+@media (max-width: 800px) and (orientation: portrait) {
+  .shopText {
+    display: flex;
+    flex-direction: column;
+    padding-top: 17px;
+  }
+  .shopText .meta {
+    margin-bottom: 21px;
+  }
+  .shopText .color {
+    order: -1;
+    margin: 0 0 28px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  #palette {
+    justify-content: space-between;
+    max-width: 362px;
+  }
+  .shopText .modelLink {
+    align-self: flex-start;
+  }
+  #studio .bench {
+    height: min(51svh, 108vw);
+    min-height: 290px;
+  }
+  .spinFoot {
+    bottom: 3.7%;
+  }
+  #spinZone {
+    touch-action: pan-y;
+  }
+  #spinZone:active {
+    cursor: grabbing;
+  }
+}
 @media (max-width: 360px) {
   .light {
     --size: 42px;

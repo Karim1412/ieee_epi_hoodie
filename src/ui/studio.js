@@ -5,6 +5,8 @@ import { getFabric } from '../graphics/textures.js';
 import { gl } from '../graphics/webgl.js';
 import { $, $$, reducedMotion as reduced } from './dom.js';
 import { clamp } from '../animation/easing.js';
+import { createDyeStudio } from '../graphics/dye.js';
+import { product as catalog, colourById } from '../config.js';
 
 const TAU = Math.PI * 2;
 export function initStudio() {
@@ -12,6 +14,20 @@ export function initStudio() {
     frame = $('#mannequin'),
     auto = $('#auto');
   const pointers = new Map();
+  let finishId = catalog.defaultColour;
+  let materialFor;
+  function setColour(id) {
+    if (!colourById(id) || finishId === id) return;
+    finishId = id;
+    if (!ready) return;
+    const finish = materialFor(id);
+    if (renderer) product.material.map = finish.texture;
+    else backup.setMap(finish);
+    dirt = true;
+    if (shown && !reduced) {
+      frame.animate([{ opacity: 0.78 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+    }
+  }
   let shown = false,
     ready = false,
     initiated = false,
@@ -57,11 +73,13 @@ export function initStudio() {
       cancelAnimationFrame(frameId);
       return;
     }
+    materialFor = createDyeStudio(source);
+    const initial = materialFor(finishId);
     camera = new T.PerspectiveCamera(29, 1, 0.05, 45);
     renderer = gl($('#turntable'));
     if (renderer) {
       scene = new T.Scene();
-      product = makeJacket(source);
+      product = makeJacket(initial);
       const soft = new T.HemisphereLight(0xffffff, 0xafcce2, 1.31);
       const lamp = (x, y, z, color, amount) => {
         const l = new T.DirectionalLight(color, amount);
@@ -73,7 +91,7 @@ export function initStudio() {
       lamp(-2, 1, -3, 0x74cfff, 4.5);
       lamp(2.6, 1, -2.2, 0x91bfff, 3.7);
       scene.add(soft, product);
-    } else backup = createRaster($('#turntableBackup'), source, 1200);
+    } else backup = createRaster($('#turntableBackup'), initial, 1200);
     ready = true;
     refresh();
   }
@@ -219,6 +237,7 @@ export function initStudio() {
   for (const b of $$('[data-deg]')) b.onclick = () => view(Number(b.dataset.deg));
   new ResizeObserver(refresh).observe(frame);
   return {
+    setColour,
     visible(v) {
       if (shown === v) return;
       shown = v;

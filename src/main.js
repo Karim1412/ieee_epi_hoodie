@@ -4,6 +4,7 @@ import { initBag } from './ui/bag.js';
 import { initLookbook } from './ui/lookbook.js';
 import {
   startFilm,
+  selectEye,
   display,
   setView,
   pause,
@@ -16,7 +17,6 @@ import { initStudio } from './ui/studio.js';
 const body = document.body;
 const $id = (id) => document.getElementById(id);
 for (const element of $$('[data-product-name]')) element.textContent = product.name;
-$('[data-product-colour]').textContent = product.colour;
 for (const control of $$('[data-close]')) {
   control.addEventListener('click', () => control.closest('dialog').close());
 }
@@ -47,7 +47,7 @@ for (const { key, label, hue } of lighting) {
 }
 chooseLight(defaultLight);
 const studio = initStudio();
-initBag(go);
+initBag(go, studio);
 initLookbook();
 function setFocus(on) {
   focus = on;
@@ -125,8 +125,23 @@ $('#focus').onclick = () => setFocus(!focus);
 $('#skip').onclick = () => go('summit');
 $('#pauseFilm').onclick = () => pause();
 $('#scrub').addEventListener('input', (e) => seek(+e.currentTarget.value));
-$('#scrub').addEventListener('pointerdown', () => pause(true));
-$('#scrub').addEventListener('change', () => pause(false));
+// A scrub respects the user's play/pause choice and also handles keyboard input.
+let resume = false;
+const finishSeek = () => {
+  if (resume) pause(false);
+  resume = false;
+};
+$('#scrub').addEventListener('pointerdown', (event) => {
+  resume = $('#pauseFilm').getAttribute('aria-label') === 'Pause film';
+  $('#scrub').setPointerCapture(event.pointerId);
+  pause(true);
+});
+$('#scrub').addEventListener('pointerup', finishSeek);
+$('#scrub').addEventListener('pointercancel', finishSeek);
+$('#scrub').addEventListener('keydown', (event) => {
+  if (['Home', 'End', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'].includes(event.key))
+    pause(true);
+});
 for (const b of $$('[data-look]'))
   b.onclick = () => {
     setView(b.dataset.look);
@@ -167,7 +182,10 @@ $('#experience').addEventListener('pointerup', (e) => {
   if (Math.abs(dy) > 49 && Math.abs(dy) > Math.abs(dx) * 1.4) advance(-dy);
   else if (current === 'home' && Math.hypot(dx, dy) < 12) {
     const b = $('#raptor').getBoundingClientRect();
-    if (e.clientX > b.left && e.clientX < b.right && e.clientY > b.top) enter();
+    if (e.clientX > b.left && e.clientX < b.right && e.clientY > b.top) {
+      selectEye(e.clientX);
+      enter();
+    }
   }
 });
 $('#experience').addEventListener('pointermove', (e) => {

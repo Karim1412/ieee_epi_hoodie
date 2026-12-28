@@ -13,11 +13,11 @@ test('the camera transition clamps outside its interval and moves monotonically'
   for (let n = 0; n < 60; n++) assert.ok(smooth(2, 6, n / 10) <= smooth(2, 6, (n + 1) / 10));
 });
 
-test('both garment meshes have valid indices, normals, colours and texture coordinates', () => {
-  for (const coarse of [true, false]) {
+test('all three levels of garment detail have valid indices, normals, colours and texture coordinates', () => {
+  for (const coarse of ['distant', true, false]) {
     const mesh = shape(coarse);
     const count = mesh.attributes.position.count;
-    assert.ok(count > 1000);
+    assert.ok(count > (coarse === 'distant' ? 200 : 1000));
     for (const name of ['position', 'normal', 'color', 'uv']) {
       const attribute = mesh.getAttribute(name);
       assert.equal(attribute.count, count);
@@ -29,6 +29,18 @@ test('both garment meshes have valid indices, normals, colours and texture coord
     assert.equal(shape(coarse), mesh);
   }
   assert.ok(shape(true).index.count < shape(false).index.count / 5);
+  assert.ok(shape('distant').index.count < shape(true).index.count / 3);
+});
+
+test('lower detail meshes retain the silhouette and scene placement', () => {
+  const reference = shape(false);
+  reference.computeBoundingBox();
+  for (const level of [true, 'distant']) {
+    const mesh = shape(level);
+    mesh.computeBoundingBox();
+    for (const boundary of ['min', 'max'])
+      assert.ok(mesh.boundingBox[boundary].distanceTo(reference.boundingBox[boundary]) < 0.04);
+  }
 });
 
 test('the studio hoodie includes the tape, instanced teeth and pull', () => {

@@ -95,7 +95,9 @@ function compose(t, aspect) {
   };
   return { pose, dive, turn, pass, approach };
 }
-export function createRail() {
+export function createRail(onReady) {
+  let settled = false,
+    compact = false;
   const canvas = document.querySelector('#hangar'),
     fallback = document.querySelector('#hangerBackup');
   let renderer = gl(canvas),
@@ -121,6 +123,7 @@ export function createRail() {
     scene.add(key, light, back, rim, ring);
   } else ctx = fallback.getContext('2d');
   getFabric().then((a) => {
+    settled = true;
     if (!a) return;
     asset = a;
     if (renderer) setupRack(a);
@@ -128,6 +131,7 @@ export function createRail() {
       raster = createRaster(fallback, a, 1120);
       resize();
     }
+    onReady?.();
   });
   function resize() {
     width = innerWidth;
@@ -139,13 +143,17 @@ export function createRail() {
       renderer.setPixelRatio(Math.min(1.55, devicePixelRatio || 1, 1960 / Math.max(width, height)));
       renderer.setSize(width, height, false);
     } else if (raster) {
-      raster.resize(width, height);
+      raster.resize(width, height, compact ? 784 : undefined);
       width = fallback.width;
       height = fallback.height;
     }
   }
   resize();
-  function draw(t, pal) {
+  function draw(t, pal, constrained = false) {
+    if (!renderer && constrained !== compact) {
+      compact = constrained;
+      resize();
+    }
     if (!asset) return;
     const params = compose(t, screen);
     if (!renderer) {
@@ -240,5 +248,5 @@ export function createRail() {
     }
     ctx.restore();
   }
-  return { draw, resize };
+  return { draw, resize, ready: () => settled, failed: () => settled && !asset };
 }

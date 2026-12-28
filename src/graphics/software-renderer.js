@@ -4,9 +4,15 @@ import { shape } from './garment.js';
 // a perspective-correct depth buffer. P stores screen x, y, inverse depth and rim.
 export function createRaster(canvas, source, maxSize) {
   const context = canvas.getContext('2d');
-  const map = source.tex.getContext('2d').getImageData(0, 0, 2048, 1024).data;
+  const readMap = (image) =>
+    image.data ?? image.tex.getContext('2d').getImageData(0, 0, 2048, 1024).data;
+  let map = readMap(source);
+  function setMap(image) {
+    map = readMap(image);
+  }
   const main = shape(false),
     lateral = shape(true),
+    distant = shape('distant'),
     P = new Float32Array(main.attributes.position.count * 4);
   let width, height, result, depth, pixels;
   const view = new THREE.Matrix4(),
@@ -17,8 +23,8 @@ export function createRaster(canvas, source, maxSize) {
     euler = new THREE.Euler(),
     scale = new THREE.Vector3();
   let focal = 0;
-  function resize(w, h) {
-    const r = Math.min(globalThis.devicePixelRatio || 1, maxSize / Math.max(w, h));
+  function resize(w, h, limit = maxSize) {
+    const r = Math.min(globalThis.devicePixelRatio || 1, Math.min(limit, maxSize) / Math.max(w, h));
     width = canvas.width = Math.max(1, Math.round(w * r));
     height = canvas.height = Math.max(1, Math.round(h * r));
     depth = new Float32Array(width * height);
@@ -45,7 +51,9 @@ export function createRaster(canvas, source, maxSize) {
       Math.abs(M[13]) > 1.8 + (Math.abs(M[14]) * height) / (2 * focal)
     )
       return;
-    const g = extra ? lateral : main,
+    // Projected size in pixels governs LOD even when the viewport rotates.
+    const extent = (2 * focal) / Math.max(0.01, -M[14]);
+    const g = extra ? (extent < 195 ? distant : lateral) : film && extent < 180 ? lateral : main,
       xyz = g.attributes.position.array,
       nrm = g.attributes.normal.array,
       uv = g.attributes.uv.array,
@@ -125,15 +133,33 @@ export function createRaster(canvas, source, maxSize) {
           if (depth[k] > z) continue;
           depth[k] = z;
           const invZ = 1 / z;
-          const j =
-            4 *
-            (((2048 * (au + u * bu + v * cu) * invZ) | 0) +
-              2048 * ((1024 * (1 - (av + u * bv + v * cv) * invZ)) | 0));
+          const tx = 2048 * (au + u * bu + v * cu) * invZ - 0.5;
+          const ty = 1024 * (1 - (av + u * bv + v * cv) * invZ) - 0.5;
+          const j = 4 * ((tx | 0) + 2048 * (ty | 0));
           const light = (rim + ru * u + rv * v) * invZ;
           const m = k * 4;
-          pixels[m] = map[j] + red * light;
-          pixels[m + 1] = map[j + 1] + green * light;
-          pixels[m + 2] = map[j + 2] + blue * light;
+          if (extra) {
+            pixels[m] = map[j] + red * light;
+            pixels[m + 1] = map[j + 1] + green * light;
+            pixels[m + 2] = map[j + 2] + blue * light;
+          } else {
+            // Bilinear filtering keeps the print stable while the camera moves.
+            const fx = tx - (tx | 0),
+              fy = ty - (ty | 0);
+            const br = fx * fy,
+              bl = fy - br,
+              tr = fx - br,
+              tl = 1 - bl - tr - br;
+            const bottom = j + 8192;
+            for (let ch = 0; ch < 3; ch++) {
+              const value =
+                map[j + ch] * tl +
+                map[j + 4 + ch] * tr +
+                map[bottom + ch] * bl +
+                map[bottom + 4 + ch] * br;
+              pixels[m + ch] = value + light * (ch === 0 ? red : ch === 1 ? green : blue);
+            }
+          }
           pixels[m + 3] = 255;
         }
       }
@@ -142,5 +168,5 @@ export function createRaster(canvas, source, maxSize) {
   function end() {
     context.putImageData(result, 0, 0);
   }
-  return { resize, start, draw, end };
+  return { resize, start, draw, end, setMap };
 }

@@ -96,7 +96,7 @@
   font-size: inherit;
 }
 .shopText {
-  padding: clamp(40px, 8.2svh, 130px) clamp(25px, 5.5vw, 140px) clamp(25px, 5svh, 54px);
+  padding: clamp(28px, 5svh, 110px) clamp(25px, 5.5vw, 140px) clamp(25px, 5svh, 54px);
   align-self: center;
 }
 .shopText h2 {
@@ -109,19 +109,42 @@
   max-width: 47ch;
 }
 .color {
+  margin: 22px 0 23px;
+}
+[data-product-colour] {
+  font-size: 0.93rem;
+  color: #dbe7f2;
+}
+#palette {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 27px 0 35px;
+  gap: clamp(3px, 0.44vw, 10px);
+  margin: 10px -3px 0;
 }
-.color i {
-  width: 24px;
-  height: 24px;
-  background: #15191c;
+#palette button {
+  width: min(44px, 15%);
+  aspect-ratio: 1;
+  padding: 5px;
   border-radius: 50%;
-  outline: 1px solid white;
-  outline-offset: 3px;
-  margin-left: 4px;
+  border: 1px solid transparent;
+}
+#palette button::before {
+  content: '';
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(145deg, #ffffff1c 0%, transparent 40%, #0003 95%), var(--swatch);
+  box-shadow: 0 0 0 1px #ffffff38 inset;
+  border-radius: 50%;
+  transition: transform 0.25s var(--ease);
+}
+#palette button:hover::before {
+  transform: scale(1.1);
+}
+#palette button[aria-pressed='true'] {
+  border-color: #ecf7ff;
+}
+#palette button:focus-visible {
+  outline-offset: 1px;
 }
 .sizeHead {
   display: flex;

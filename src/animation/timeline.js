@@ -1,9 +1,11 @@
+import { eyes, nearestEye, eyePath, tracker } from './optics.js';
+import { createCornea } from '../graphics/cornea.js';
 import { createBird } from './eagle.js';
 import { createRail } from './runway.js';
 import { getFabric } from '../graphics/textures.js';
 import { lighting } from '../config.js';
 import { $, $$, reducedMotion as reduce } from '../ui/dom.js';
-import { clamp, smooth as tween, mix, step } from './easing.js';
+import { clamp, smooth as tween } from './easing.js';
 
 const title = $('#title'),
   bird = $('#raptor'),
@@ -18,6 +20,25 @@ const rail = $('#runway'),
 const head = $('#bird3d'),
   scrub = $('#scrub'),
   pauseBtn = $('#pauseFilm');
+const plate = $('#approach');
+const plateContext = plate.getContext('2d');
+const eagleImage = $('#eagle');
+let constrained = false,
+  slowCount = 0;
+const lensScene = createCornea($('#cornea'), $('#catchlights'), $('#iris'));
+const headX = tracker(12.6),
+  headY = tracker(12.6),
+  eyeX = tracker(36),
+  eyeY = tracker(36);
+let eye = eyes.right,
+  gazeX = 0,
+  gazeY = 0,
+  followX = 0,
+  followY = 0;
+let departure;
+export function selectEye(pointerX) {
+  eye = nearestEye(pointerX, frameWidth / 2 + followX);
+}
 let flying,
   railScene,
   frameWidth,
@@ -70,6 +91,11 @@ function size() {
       alpha: 0.19 + Math.random() * 0.64,
     }),
   );
+  const plateDpr = Math.min(dpr, 1640 / Math.max(frameWidth, frameHeight));
+  plate.width = Math.round(frameWidth * plateDpr);
+  plate.height = Math.round(frameHeight * plateDpr);
+  plateContext.setTransform(plate.width / frameWidth, 0, 0, plate.height / frameHeight, 0, 0);
+  lensScene.resize(frameWidth, frameHeight);
   flying?.resize(bW, bH);
   railScene?.resize();
   if ((cur === 'home' || cur === 'film' || cur === 'summit') && bW > 0) draw(0);
@@ -127,6 +153,11 @@ export function setView(n) {
 export function display(n) {
   cur = n;
   if (n === 'home' || n === 'summit' || n === 'film') {
+    if (n === 'home') eye = eyes.right;
+    if (n === 'film') {
+      departure = { x, y, gazeX, gazeY, time };
+      lensScene.prepare();
+    }
     if (n === 'home' || n === 'film') {
       filmTime = 0;
       pan = 0;
@@ -141,7 +172,10 @@ export function startFilm(cb) {
   filmTime = 0;
   before = performance.now();
   pause(false);
-  if (!railScene) railScene = createRail();
+  if (!railScene)
+    railScene = createRail(() => {
+      if (cur === 'film' && paused) draw(0);
+    });
 }
 export function seek(t) {
   filmTime = clamp(t / 1000, 0, FILM_SECONDS);
@@ -151,8 +185,99 @@ export function pause(val = !paused) {
   paused = val;
   pauseBtn.setAttribute('aria-label', val ? 'Play film' : 'Pause film');
   pauseBtn.querySelector('use').setAttribute('href', val ? '#play' : '#pause');
+  if (val && constrained && cur === 'film') draw(0);
 }
 // Time is in seconds. Intervals overlap so the next scene is visible before each fade.
+function flight(t, sx, sy) {
+  const film = cur === 'film';
+  const lens = eyePath(t, frameWidth, frameHeight, bW, bH, bT, eye);
+  const { pull, zoom, cx, cy } = lens;
+  if (lens.birdOpacity > 0) {
+    const clockTime = film ? departure.time + t : time;
+    const breath = reduce ? 0 : Math.cos(clockTime * 0.95) * 2;
+    // The head follows in world space. The lettering moves on its own slower,
+    // deeper plane. Lock the optical axis before resolving the macro plate.
+    const ax = (film ? departure.x : sx) * pull,
+      ay = (film ? departure.y : sy) * pull;
+    followX = ax * Math.min(68, bW * 0.067);
+    followY = ay * Math.min(36, bH * 0.048) + breath * pull;
+    const offsetX = cx - frameWidth * 0.5 - (eye.u - 0.5) * bW + followX;
+    const offsetY = cy - bT - eye.v * bH + followY;
+    // Once the head settles, crop from the full source into a viewport-sized
+    // canvas. This bounds GPU layers even at the closest point of the dive.
+    if (pull === 0 && eagleImage.naturalWidth) {
+      show(bird, 0);
+      show(plate, lens.birdOpacity);
+      const pixelW = eagleImage.naturalWidth / (zoom * bW);
+      const pixelH = eagleImage.naturalHeight / (zoom * bH);
+      plateContext.clearRect(0, 0, frameWidth, frameHeight);
+      plateContext.drawImage(
+        eagleImage,
+        eye.u * eagleImage.naturalWidth - cx * pixelW,
+        eye.v * eagleImage.naturalHeight - cy * pixelH,
+        frameWidth * pixelW,
+        frameHeight * pixelH,
+        0,
+        0,
+        frameWidth,
+        frameHeight,
+      );
+    } else {
+      show(plate, 0);
+      bird.style.transformOrigin = eye.u * 100 + '% ' + eye.v * 100 + '%';
+      bird.style.transform =
+        'translate3d(calc(-50% + ' + offsetX + 'px),' + offsetY + 'px,0) scale(' + zoom + ')';
+      show(bird, lens.birdOpacity);
+      if (flying && pull > 0 && !reduce) {
+        const dx = film ? departure.gazeX : gazeX,
+          dy = film ? departure.gazeY : gazeY;
+        flying.draw(clockTime, ax, ay, pull, dx * pull, dy * pull);
+      } else {
+        head.parentElement.classList.remove('live');
+      }
+    }
+    const typeX = ax * Math.min(42, frameWidth * 0.021);
+    const typeY = ay * Math.min(24, frameHeight * 0.026);
+    title.style.transform =
+      'perspective(' +
+      Math.max(frameWidth * 1.55, 860) +
+      'px) translate3d(' +
+      typeX +
+      'px,calc(' +
+      typeY +
+      'px - ' +
+      tween(0, 0.95, t) * 13 +
+      '%),0) rotateY(' +
+      ax * 2.85 +
+      'deg) rotateX(' +
+      -ay * 4.8 +
+      'deg) scale(' +
+      (1 + tween(0, 1.74, t) * 0.48) +
+      ')';
+    show(title, 1 - tween(0.06, 0.76, t));
+  } else {
+    show(bird, 0);
+    show(plate, 0);
+    show(title, 0);
+  }
+  show(macro, lens.lensOpacity);
+  if (lens.lensOpacity > 0) lensScene.draw(lens, t, constrained && !paused);
+  if (lens.railOpacity > 0) {
+    const aperture = lens.pupil / lens.railScale;
+    const shiftX = cx - frameWidth * 0.5,
+      shiftY = cy - frameHeight * 0.5;
+    const mask =
+      'radial-gradient(circle at center,black ' +
+      aperture * 0.79 +
+      'px,transparent ' +
+      aperture * 0.996 +
+      'px)';
+    rail.style.maskImage = mask;
+    rail.style.transform =
+      'translate3d(' + shiftX + 'px,' + shiftY + 'px,0) scale(' + lens.railScale + ')';
+  }
+  return lens.railOpacity;
+}
 function draw(dt) {
   if (cur !== 'home' && cur !== 'summit' && cur !== 'film') return;
   const t = filmTime,
@@ -162,16 +287,15 @@ function draw(dt) {
     camera = tween(7, FILM_SECONDS, t);
   const dim = tween(0.55, 1.34, t),
     v = 1 - dim * (1 - tween(5.5, 8.8, t));
-  const pull = 1 - tween(0, 0.85, t);
   const sx = reduce ? 0 : x,
     sy = reduce ? 0 : y;
   const landscape = 1.05 + tween(0, 1.8, t) * 0.34 - 0.16 * camera;
   const shift = on ? pan : 0;
   mount.style.transform =
     'translate3d(' +
-    ((on ? shift * 6 : 0) - sx * (1 + camera * 1.8)) +
+    ((on ? shift * 6 : 0) - sx * (1.84 + camera * 0.96)) +
     '%,' +
-    -sy * 1.3 +
+    -sy * 1.86 +
     '%,0) scale(' +
     landscape +
     ')';
@@ -179,62 +303,24 @@ function draw(dt) {
   shade.style.opacity = film
     ? Math.max(0.12, 1 - tween(0, 0.77, t) + tween(9.5, FILM_SECONDS, t))
     : '';
-  if (t < 2.26) {
-    const z = tween(0.04, 1.84, t);
-    const zoom = Math.exp(z * Math.log(9.8 * Math.max(1, (frameHeight / bH) * 0.91)));
-    const bx = (0.5 - 0.6367) * bW,
-      by = frameHeight * 0.5 - (bT + 0.3305 * bH);
-    const motion = reduce ? 0 : Math.cos(time * 0.95) * 0.26;
-    bird.style.transform =
-      'translate3d(calc(-50% + ' +
-      (bx * tween(0, 1.58, t) + sx * 6 * pull) +
-      'px),' +
-      (by * tween(0, 1.58, t) + (sy * 3 + motion * 4) * pull) +
-      'px,0) scale(' +
-      zoom +
-      ')';
-    show(bird, 1 - tween(1.91, 2.25, t));
-    if (flying) flying.draw(time, sx * pull, sy * pull, pull);
-    else
-      $('#eagle').style.transform =
-        'perspective(1400px) rotateY(' +
-        sx * 3.6 * pull +
-        'deg) rotateX(' +
-        -sy * 2 * pull +
-        'deg)';
-    title.style.transform =
-      'translate3d(' +
-      -sx * 0.48 +
-      '%,' +
-      (-sy * 1.3 - tween(0, 0.94, t) * 12) +
-      '%,0) scale(' +
-      (1 + z * 0.41) +
-      ')';
-    show(title, 1 - tween(0.06, 0.76, t));
-  } else {
+  let rackVis;
+  if (t < 3.74) rackVis = flight(t, sx, sy);
+  else {
     show(bird, 0);
+    show(plate, 0);
     show(title, 0);
+    show(macro, 0);
+    rail.style.maskImage = 'none';
+    rail.style.transform = 'none';
+    rackVis = 1 - tween(8.25, 9.05, t);
   }
-  if (t > 1.01 && t < 3.65) {
-    const a = tween(1.07, 1.76, t),
-      scale0 = 1.02 * Math.max(frameWidth / 1.777 / frameHeight, 1);
-    const startScale = clamp((9.8 * bH * 0.083) / (frameHeight * scale0 * 1.11), 0.25, 0.95);
-    const k =
-      mix(0.24, startScale, tween(0.87, 1.76, t)) +
-      tween(1.44, 2.5, t) * 1.19 +
-      Math.pow(step(2.23, 3.62, t), 2) * 3.45;
-    macro.style.maskImage = k > 1.56 ? 'none' : '';
-    const pivotX = (0.5 + 0.002) * frameWidth,
-      pivotY = frameHeight * 0.5;
-    macro.style.transformOrigin = pivotX + 'px ' + pivotY + 'px';
-    macro.style.transform = 'scale(' + k + ')';
-    show(macro, a * (1 - tween(2.57, 3.57, t)));
-  } else show(macro, 0);
-  const rackVis = tween(2.35, 3.4, t) * (1 - tween(8.25, 9.05, t));
   show(rail, rackVis);
   if (rackVis > 0)
-    rail.style.setProperty('--mist', 0.39 + 0.61 * tween(4.56, 6, t) - tween(6, 7.45, t));
-  if (rackVis > 0 && railScene) railScene.draw(t, pal);
+    rail.style.setProperty(
+      '--mist',
+      0.63 - 0.24 * tween(2.8, 3.95, t) + 0.61 * tween(4.56, 6, t) - tween(6, 7.45, t),
+    );
+  if (rackVis > 0 && railScene) railScene.draw(t, pal, constrained && !paused);
   show(photos, reveal);
   if (t > 7.1) {
     const scale = 0.52 + 0.48 * camera;
@@ -270,14 +356,34 @@ function animate(now) {
     before = now;
     return;
   }
-  if (cur !== 'film' && now - lastFrame < (reduce ? 150 : 1000 / 48)) return;
-  const filmStep = clamp((now - before) / 1000, 0, 0.42);
+  const idleInterval = flying?.software && cur === 'home' ? 1000 / 34 : 1000 / 65;
+  if (cur !== 'film' && now - lastFrame < (reduce ? 150 : idleInterval)) return;
+  // Adapt only the software path, and always restore full detail on pause.
+  // Count sustained slow frames so an isolated shader compile cannot lower quality.
+  const elapsed = (now - before) / 1000;
+  if (cur === 'film' || cur === 'home') {
+    slowCount = clamp(slowCount + (elapsed > 0.062 ? 1 : -0.25), 0, 9);
+    if (slowCount > 3) constrained = true;
+    if (cur === 'home' && slowCount === 0) constrained = false;
+  }
+  const filmStep = clamp(elapsed, 0, constrained ? 0.32 : 0.18);
   const dt = Math.min(0.12, filmStep);
   before = lastFrame = now;
   time += dt;
-  x += (tx - x) * (1 - Math.exp(-dt * 5.8));
-  y += (ty - y) * (1 - Math.exp(-dt * 5.8));
+  const aimX = reduce ? 0 : Math.tanh(1.37 * tx) / 0.879;
+  const aimY = reduce ? 0 : Math.tanh(1.37 * ty) / 0.879;
+  x = headX(aimX, dt);
+  y = headY(aimY, dt);
+  gazeX = eyeX(aimX, dt);
+  gazeY = eyeY(aimY, dt);
   if (cur === 'film') {
+    // On a slow connection, hold the sharpest frame until the next layer
+    // decodes. Skip a broken asset cleanly and keep Skip and Pause available.
+    if (filmTime < 0.74 && filmTime + filmStep >= 0.74 && !$('#iris').complete) return;
+    if (filmTime >= 0.74 && filmTime < 2 && $('#iris').complete && !$('#iris').naturalWidth)
+      filmTime = 3.74;
+    if (filmTime >= 1.91 && filmTime < 7.1 && !railScene?.ready()) return;
+    if (filmTime >= 1.91 && filmTime < 7.1 && railScene?.failed()) filmTime = 7.95;
     filmTime += filmStep;
     if (filmTime >= FILM_SECONDS) {
       onFinish?.();
@@ -294,7 +400,7 @@ export function clock() {
     before = performance.now();
   });
   document.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse' || hand) {
+    if (cur === 'home' || cur === 'summit' || hand) {
       tx = (e.clientX / frameWidth) * 2 - 1;
       ty = (e.clientY / frameHeight) * 2 - 1;
     }
@@ -303,7 +409,15 @@ export function clock() {
       if (reduce) draw(0);
     }
   });
-  document.documentElement.addEventListener('pointerleave', () => (tx = ty = 0));
+  const centre = () => {
+    tx = ty = 0;
+  };
+  window.addEventListener('blur', centre);
+  document.documentElement.addEventListener('pointerleave', centre);
+  document.addEventListener('pointerup', (event) => {
+    if (event.pointerType === 'touch') centre();
+  });
+  document.addEventListener('pointercancel', centre);
   $('#skyDrag').onpointerdown = (e) => {
     hand = { p: pan, x: e.clientX, y: e.clientY };
     $('#skyDrag').setPointerCapture(e.pointerId);
@@ -320,8 +434,12 @@ export function clock() {
   };
   $('#skyDrag').onpointercancel = () => (hand = null);
   // Warm up the atlas after the page has had a chance to paint.
-  if (window.requestIdleCallback) window.requestIdleCallback(() => getFabric(), { timeout: 1500 });
-  else setTimeout(getFabric, 450);
+  const warm = () => {
+    getFabric();
+    if (!reduce) lensScene.prepare();
+  };
+  if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1500 });
+  else setTimeout(warm, 450);
   if (!reduce) {
     $('#eagle')
       .decode()
